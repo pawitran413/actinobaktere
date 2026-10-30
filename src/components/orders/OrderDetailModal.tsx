@@ -2,15 +2,19 @@ import { useStore } from "../../context/storeContext";
 import { useUI } from "../../context/uiContext";
 import {
   completionBlockers,
-  customerType,
+  getCustomerType,
   hasNameMismatch,
   isAwaitingRevision,
-  ordersOfCustomer,
-  paymentOf,
-  receivedAmount,
+  getCustomerOrders,
+  findActivePayment,
+  getReceivedAmount,
 } from "../../lib/business";
 import { WORK_STATUSES } from "../../lib/constants";
-import { formatDate, normalizePhone, rupiah } from "../../lib/format";
+import {
+  formatDate,
+  normalizePhoneNumber,
+  formatRupiah,
+} from "../../lib/format";
 import type { WorkStatus } from "../../types";
 import { Chip, PayChip, WorkChip } from "../ui/Chip";
 import { EmptyState } from "../ui/EmptyState";
@@ -22,9 +26,9 @@ export function OrderDetailModal({ id }: { id: number }) {
   const order = data.orders.find((o) => o.id === id);
   if (!order) return null;
 
-  const payment = paymentOf(data, order);
-  const history = ordersOfCustomer(data, order);
-  const ct = customerType(data, order);
+  const payment = findActivePayment(data, order);
+  const history = getCustomerOrders(data, order);
+  const ct = getCustomerType(data, order);
 
   const changeStatus = (ws: WorkStatus) => {
     if (ws === "Completed") {
@@ -78,7 +82,7 @@ export function OrderDetailModal({ id }: { id: number }) {
       </div>
       <div className="li">
         <span>Total price</span>
-        <b>{rupiah(order.price)}</b>
+        <b>{formatRupiah(order.price)}</b>
       </div>
       <div className="li">
         <span>Order date / deadline</span>
@@ -91,7 +95,7 @@ export function OrderDetailModal({ id }: { id: number }) {
         <span>
           <PayChip order={order} />{" "}
           {payment &&
-            `received ${rupiah(payment.amt)} on ${formatDate(payment.date)}`}
+            `received ${formatRupiah(payment.amt)} on ${formatDate(payment.date)}`}
         </span>
       </div>
       <div className="li">
@@ -128,7 +132,9 @@ export function OrderDetailModal({ id }: { id: number }) {
       <h3 style={{ marginTop: 14 }}>Customer History</h3>
       <small>
         {history.length} order{history.length === 1 ? "" : "s"} · amount paid{" "}
-        {rupiah(history.reduce((a, x) => a + receivedAmount(data, x), 0))}
+        {formatRupiah(
+          history.reduce((a, x) => a + getReceivedAmount(data, x), 0),
+        )}
       </small>
       {history.map((x) => (
         <div className="li" key={x.id}>
@@ -151,7 +157,7 @@ export function OrderDetailModal({ id }: { id: number }) {
           style={{ textDecoration: "none" }}
           target="_blank"
           rel="noopener noreferrer"
-          href={`https://wa.me/${normalizePhone(order.wa)}`}
+          href={`https://wa.me/${normalizePhoneNumber(order.wa)}`}
         >
           Open WhatsApp
         </a>

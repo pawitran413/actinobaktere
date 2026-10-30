@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useStore } from "../../context/storeContext";
 import { useUI } from "../../context/uiContext";
-import { dateOffset, formatDate } from "../../lib/format";
+import { dateFromToday, formatDate } from "../../lib/format";
 import { Modal } from "../ui/Modal";
 
 export function RevisionFormModal({ id }: { id: number }) {
@@ -9,7 +9,7 @@ export function RevisionFormModal({ id }: { id: number }) {
   const { openDetail, toast } = useUI();
   const order = data.orders.find((o) => o.id === id);
 
-  const [date, setDate] = useState(dateOffset(0));
+  const [date, setDate] = useState(dateFromToday(0));
   const [newDl, setNewDl] = useState("");
   const [errors, setErrors] = useState<{ date?: string; dl?: string }>({});
 

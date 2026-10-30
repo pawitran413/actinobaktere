@@ -4,83 +4,102 @@ import type {
   DeadlineState,
   Order,
   OrderFilters,
+  OrderSortKey,
   Payment,
 } from "../types";
-import { dateOffset, normalizePhone, yearMonth } from "./format";
+import { dateFromToday, getYearMonth, normalizePhoneNumber } from "./format";
 
-export const livePayments = (d: AppData): Payment[] =>
-  d.payments.filter((p) => !p.void);
+/** Payments that have not been voided. */
+export const getActivePayments = (data: AppData): Payment[] =>
+  data.payments.filter((payment) => !payment.void);
 
-export const paymentOf = (
-  d: AppData,
-  o: Pick<Order, "id">,
-): Payment | undefined => d.payments.find((p) => p.oid === o.id && !p.void);
+export const findActivePayment = (
+  data: AppData,
+  order: Pick<Order, "id">,
+): Payment | undefined =>
+  data.payments.find((payment) => payment.oid === order.id && !payment.void);
 
-export const receivedAmount = (d: AppData, o: Order) =>
-  paymentOf(d, o)?.amt ?? 0;
+export const getReceivedAmount = (data: AppData, order: Order) =>
+  findActivePayment(data, order)?.amt ?? 0;
 
-export const ordersOfCustomer = (d: AppData, o: Order) =>
-  d.orders.filter((x) => normalizePhone(x.wa) === normalizePhone(o.wa));
-
-export const customerType = (d: AppData, o: Order): CustomerType =>
-  ordersOfCustomer(d, o).length > 1 ? "Repeat" : "New";
-
-/** Same WhatsApp number used with a different customer name. */
-export const hasNameMismatch = (d: AppData, o: Order) =>
-  d.orders.some(
-    (x) =>
-      normalizePhone(x.wa) === normalizePhone(o.wa) &&
-      x.name.trim().toLowerCase() !== o.name.trim().toLowerCase(),
+/** All orders placed with the same WhatsApp number (including `order`). */
+export const getCustomerOrders = (data: AppData, order: Order) =>
+  data.orders.filter(
+    (other) =>
+      normalizePhoneNumber(other.wa) === normalizePhoneNumber(order.wa),
   );
 
-export const deadlineState = (o: Order): DeadlineState => {
-  if (o.ws === "Completed") return "";
-  const today = dateOffset(0);
-  if (o.dl < today) return "Overdue";
-  if (o.dl === today) return "Due today";
-  if (o.dl === dateOffset(1)) return "Due tomorrow";
+export const getCustomerType = (data: AppData, order: Order): CustomerType =>
+  getCustomerOrders(data, order).length > 1 ? "Repeat" : "New";
+
+/** Same WhatsApp number used with a different customer name. */
+export const hasNameMismatch = (data: AppData, order: Order) =>
+  getCustomerOrders(data, order).some(
+    (other) =>
+      other.name.trim().toLowerCase() !== order.name.trim().toLowerCase(),
+  );
+
+export const getDeadlineState = (order: Order): DeadlineState => {
+  if (order.ws === "Completed") return "";
+  const today = dateFromToday(0);
+  if (order.dl < today) return "Overdue";
+  if (order.dl === today) return "Due today";
+  if (order.dl === dateFromToday(1)) return "Due tomorrow";
   return "";
 };
 
-export const isAwaitingRevision = (o: Pick<Order, "ws">) =>
-  o.ws === "Awaiting Revision";
+export const isAwaitingRevision = (order: Pick<Order, "ws">) =>
+  order.ws === "Awaiting Revision";
 
 /** Reasons an order cannot be marked Completed yet. */
-export function completionBlockers(o: Pick<Order, "pay" | "appr">): string[] {
-  const e: string[] = [];
-  if (o.pay !== "Paid") e.push("Order is not yet Paid.");
-  if (!o.appr) e.push("Customer has not approved the result.");
-  return e;
+export function completionBlockers(
+  order: Pick<Order, "pay" | "appr">,
+): string[] {
+  const blockers: string[] = [];
+  if (order.pay !== "Paid") blockers.push("Order is not yet Paid.");
+  if (!order.appr) blockers.push("Customer has not approved the result.");
+  return blockers;
 }
 
-/** Sum of live payments grouped by a key derived from the payment date. */
-export function revenueBy(
-  d: AppData,
-  keyFn: (date: string) => string,
+/** Sum of active payments grouped by a key derived from the payment date. */
+export function sumRevenueBy(
+  data: AppData,
+  getKey: (paymentDate: string) => string,
 ): Record<string, number> {
-  const m: Record<string, number> = {};
-  livePayments(d).forEach((p) => {
-    const k = keyFn(p.date);
-    m[k] = (m[k] || 0) + p.amt;
+  const totalsByKey: Record<string, number> = {};
+  getActivePayments(data).forEach((payment) => {
+    const key = getKey(payment.date);
+    totalsByKey[key] = (totalsByKey[key] || 0) + payment.amt;
   });
-  return m;
+  return totalsByKey;
 }
 
-export const monthlyRevenue = (d: AppData) => revenueBy(d, yearMonth);
+/** Revenue per month, keyed by YYYY-MM. */
+export const getMonthlyRevenue = (data: AppData) =>
+  sumRevenueBy(data, getYearMonth);
 
-export function filterOrders(d: AppData, f: OrderFilters): Order[] {
-  const q = f.q.toLowerCase();
-  const list = d.orders.filter(
-    (o) =>
-      (!q ||
-        o.name.toLowerCase().includes(q) ||
-        normalizePhone(o.wa).includes(normalizePhone(f.q) || "#")) &&
-      (!f.from || o.od >= f.from) &&
-      (!f.to || o.od <= f.to) &&
-      (!f.pay || o.pay === f.pay) &&
-      (!f.ws || o.ws === f.ws) &&
-      (!f.ct || customerType(d, o) === f.ct),
+const compareOrders = (first: Order, second: Order, sortBy: OrderSortKey) =>
+  first[sortBy] > second[sortBy] ? 1 : first[sortBy] < second[sortBy] ? -1 : 0;
+
+export function filterOrders(data: AppData, filters: OrderFilters): Order[] {
+  const searchText = filters.searchQuery.toLowerCase();
+  const searchPhone = normalizePhoneNumber(filters.searchQuery);
+
+  const matchingOrders = data.orders.filter(
+    (order) =>
+      (!searchText ||
+        order.name.toLowerCase().includes(searchText) ||
+        normalizePhoneNumber(order.wa).includes(searchPhone || "#")) &&
+      (!filters.dateFrom || order.od >= filters.dateFrom) &&
+      (!filters.dateTo || order.od <= filters.dateTo) &&
+      (!filters.paymentStatus || order.pay === filters.paymentStatus) &&
+      (!filters.workStatus || order.ws === filters.workStatus) &&
+      (!filters.customerType ||
+        getCustomerType(data, order) === filters.customerType),
   );
-  const k = f.sort;
-  return list.sort((a, b) => (a[k] > b[k] ? 1 : a[k] < b[k] ? -1 : 0) * f.dir);
+
+  return matchingOrders.sort(
+    (first, second) =>
+      compareOrders(first, second, filters.sortBy) * filters.sortDirection,
+  );
 }

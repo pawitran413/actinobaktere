@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { paymentOf } from "../lib/business";
-import { dateOffset } from "../lib/format";
+import { findActivePayment } from "../lib/business";
+import { dateFromToday } from "../lib/format";
 import { emptyData, loadData, saveData } from "../lib/storage";
 import { StoreContext, type Store } from "./storeContext";
 import type { AppData, Order } from "../types";
@@ -24,10 +24,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       : [...data.orders, order];
 
     const payments = data.payments.map((p) => ({ ...p }));
-    const was = paymentOf({ ...data, payments }, order);
+    const was = findActivePayment({ ...data, payments }, order);
     if (v.pay === "Unpaid" && was) {
       was.void = true;
-      was.voidAt = dateOffset(0);
+      was.voidAt = dateFromToday(0);
     }
     if (v.pay === "Paid") {
       if (!was)

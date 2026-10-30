@@ -2,73 +2,81 @@ import { useState } from "react";
 import type { ReportMode, ReportPeriod } from "../../types";
 import { useStore } from "../../context/storeContext";
 import { useUI } from "../../context/uiContext";
-import { paymentOf } from "../../lib/business";
+import { findActivePayment } from "../../lib/business";
 import { downloadCsv } from "../../lib/download";
 import {
-  dateOffset,
+  dateFromToday,
   formatDate,
-  monthLabel,
-  rupiah,
-  yearMonth,
+  formatMonthLabel,
+  formatRupiah,
+  getYearMonth,
 } from "../../lib/format";
-import { amountInPeriod, buildReport, reportCsvRows } from "../../lib/reports";
+import {
+  REPORT_COLUMN_HEADERS,
+  buildReport,
+  buildReportCsvRows,
+  getAmountReceivedInPeriod,
+} from "../../lib/reports";
 import { BarChart } from "../ui/BarChart";
 import { PayChip, WorkChip } from "../ui/Chip";
 import { EmptyState } from "../ui/EmptyState";
 import { KpiCard } from "../ui/KpiCard";
 
-const HEADERS = [
-  "Order Date",
-  "Customer Name",
-  "Services",
-  "Total Price",
-  "Payment Status",
-  "Payment Date",
-  "Amount Received",
-  "Work Status",
-];
+const MS_PER_DAY = 864e5;
+/** Date ranges up to this many days get a per-day chart; longer ones per month. */
+const MAX_DAILY_CHART_RANGE_DAYS = 31;
 
 export function Reports() {
   const { data } = useStore();
   const { toast } = useUI();
-  const [R, setR] = useState<ReportPeriod>({
+  const [period, setPeriod] = useState<ReportPeriod>({
     mode: "month",
-    m: yearMonth(dateOffset(0)),
-    y: new Date().getFullYear(),
-    a: "",
-    b: "",
+    month: getYearMonth(dateFromToday(0)),
+    year: new Date().getFullYear(),
+    from: "",
+    to: "",
   });
 
-  const report = buildReport(data, R);
-  const daily =
-    R.mode === "month" ||
-    (R.mode === "range" &&
-      !!R.a &&
-      !!R.b &&
-      (+new Date(R.b) - +new Date(R.a)) / 864e5 <= 31);
+  const report = buildReport(data, period);
 
-  const buckets: Record<string, number> = {};
-  report.pay.forEach((p) => {
-    const k = daily ? p.date.slice(5) : yearMonth(p.date);
-    buckets[k] = (buckets[k] || 0) + p.amt;
+  const isDailyChart =
+    period.mode === "month" ||
+    (period.mode === "range" &&
+      !!period.from &&
+      !!period.to &&
+      (+new Date(period.to) - +new Date(period.from)) / MS_PER_DAY <=
+        MAX_DAILY_CHART_RANGE_DAYS);
+
+  // Bucket key: "MM-DD" for the daily chart, "YYYY-MM" for the monthly chart.
+  const revenueByBucket: Record<string, number> = {};
+  report.payments.forEach((payment) => {
+    const bucketKey = isDailyChart
+      ? payment.date.slice(5)
+      : getYearMonth(payment.date);
+    revenueByBucket[bucketKey] =
+      (revenueByBucket[bucketKey] || 0) + payment.amt;
   });
-  const chartData = Object.keys(buckets)
+
+  const chartData = Object.keys(revenueByBucket)
     .sort()
-    .map((k) => ({
-      l: daily ? k.slice(3) + "/" + k.slice(0, 2) : monthLabel(k),
-      v: buckets[k],
+    .map((bucketKey) => ({
+      label: isDailyChart
+        ? bucketKey.slice(3) + "/" + bucketKey.slice(0, 2)
+        : formatMonthLabel(bucketKey),
+      value: revenueByBucket[bucketKey],
     }));
 
-  const exportCsv = () =>
+  const handleExportCsv = () =>
     toast(
-      "File downloaded: " + downloadCsv(reportCsvRows(data, report), "report"),
+      "File downloaded: " +
+        downloadCsv(buildReportCsvRows(data, report), "report"),
     );
 
   return (
     <>
       <div className="row sp" style={{ marginBottom: 12 }}>
         <h1>Reports</h1>
-        <button className="btn" onClick={exportCsv}>
+        <button className="btn" onClick={handleExportCsv}>
           Export CSV
         </button>
       </div>
@@ -76,41 +84,51 @@ export function Reports() {
       <div className="card row" style={{ marginBottom: 14 }}>
         <select
           aria-label="Report period"
-          value={R.mode}
-          onChange={(e) => setR({ ...R, mode: e.target.value as ReportMode })}
+          value={period.mode}
+          onChange={(event) =>
+            setPeriod({ ...period, mode: event.target.value as ReportMode })
+          }
         >
           <option value="month">By Month</option>
           <option value="year">By Year</option>
           <option value="range">Date Range</option>
         </select>
-        {R.mode === "month" && (
+        {period.mode === "month" && (
           <input
             type="month"
-            value={R.m}
-            onChange={(e) => setR({ ...R, m: e.target.value })}
+            value={period.month}
+            onChange={(event) =>
+              setPeriod({ ...period, month: event.target.value })
+            }
           />
         )}
-        {R.mode === "year" && (
+        {period.mode === "year" && (
           <input
             type="number"
-            value={R.y}
+            value={period.year}
             style={{ width: 90 }}
-            onChange={(e) => setR({ ...R, y: Number(e.target.value) })}
+            onChange={(event) =>
+              setPeriod({ ...period, year: Number(event.target.value) })
+            }
           />
         )}
-        {R.mode === "range" && (
+        {period.mode === "range" && (
           <>
             <input
               type="date"
-              value={R.a}
+              value={period.from}
               aria-label="From"
-              onChange={(e) => setR({ ...R, a: e.target.value })}
+              onChange={(event) =>
+                setPeriod({ ...period, from: event.target.value })
+              }
             />
             <input
               type="date"
-              value={R.b}
+              value={period.to}
               aria-label="To"
-              onChange={(e) => setR({ ...R, b: e.target.value })}
+              onChange={(event) =>
+                setPeriod({ ...period, to: event.target.value })
+              }
             />
           </>
         )}
@@ -119,18 +137,18 @@ export function Reports() {
       <div className="grid g3">
         <KpiCard
           label="Total Money In"
-          value={rupiah(report.total)}
+          value={formatRupiah(report.totalReceived)}
           hint="based on payment date"
         />
         <KpiCard
           label="Total Orders"
-          value={report.ords.length}
+          value={report.ordersInPeriod.length}
           hint="based on order date"
         />
       </div>
 
       <div className="card" style={{ marginTop: 14 }}>
-        <h2>{daily ? "Daily" : "Monthly"} Revenue Chart</h2>
+        <h2>{isDailyChart ? "Daily" : "Monthly"} Revenue Chart</h2>
         <BarChart data={chartData} />
       </div>
 
@@ -140,32 +158,36 @@ export function Reports() {
           <table>
             <thead>
               <tr>
-                {HEADERS.map((h) => (
-                  <th key={h}>{h}</th>
+                {REPORT_COLUMN_HEADERS.map((header) => (
+                  <th key={header}>{header}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {report.rows.length ? (
-                report.rows.map((o) => (
-                  <tr key={o.id}>
-                    <td>{formatDate(o.od)}</td>
-                    <td>{o.name}</td>
-                    <td>{o.svc.join(", ")}</td>
-                    <td>{rupiah(o.price)}</td>
+              {report.transactionOrders.length ? (
+                report.transactionOrders.map((order) => (
+                  <tr key={order.id}>
+                    <td>{formatDate(order.od)}</td>
+                    <td>{order.name}</td>
+                    <td>{order.svc.join(", ")}</td>
+                    <td>{formatRupiah(order.price)}</td>
                     <td>
-                      <PayChip order={o} />
+                      <PayChip order={order} />
                     </td>
-                    <td>{formatDate(paymentOf(data, o)?.date)}</td>
-                    <td>{rupiah(amountInPeriod(data, o, report))}</td>
+                    <td>{formatDate(findActivePayment(data, order)?.date)}</td>
                     <td>
-                      <WorkChip order={o} />
+                      {formatRupiah(
+                        getAmountReceivedInPeriod(data, order, report),
+                      )}
+                    </td>
+                    <td>
+                      <WorkChip order={order} />
                     </td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td colSpan={HEADERS.length}>
+                  <td colSpan={REPORT_COLUMN_HEADERS.length}>
                     <EmptyState>No transactions in this period.</EmptyState>
                   </td>
                 </tr>

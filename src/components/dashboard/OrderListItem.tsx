@@ -1,9 +1,8 @@
 import type { ReactNode } from "react";
 import type { Order } from "../../types";
 import { useUI } from "../../context/uiContext";
-import { formatDate, rupiah } from "../../lib/format";
+import { formatDate, formatRupiah } from "../../lib/format";
 import { WorkChip } from "../ui/Chip";
-
 
 /** Compact order row used in the dashboard lists. */
 export function OrderListItem({
@@ -20,7 +19,7 @@ export function OrderListItem({
         <b>{order.name}</b>
         <br />
         <small>
-          {order.svc.join(", ")} · {rupiah(order.price)}
+          {order.svc.join(", ")} · {formatRupiah(order.price)}
           <br />
           Due {formatDate(order.dl)} {extra}
         </small>

@@ -1,18 +1,18 @@
 import { useStore } from "../../context/storeContext";
 import {
-  deadlineState,
+  getDeadlineState,
   isAwaitingRevision,
-  livePayments,
-  monthlyRevenue,
+  getActivePayments,
+  getMonthlyRevenue,
 } from "../../lib/business";
 import {
-  dateOffset,
+  dateFromToday,
   formatDate,
-  monthLabel,
-  normalizePhone,
-  rupiah,
-  toIso,
-  yearMonth,
+  formatMonthLabel,
+  normalizePhoneNumber,
+  formatRupiah,
+  toIsoDate,
+  getYearMonth,
 } from "../../lib/format";
 import { BarChart } from "../ui/BarChart";
 import { Chip } from "../ui/Chip";
@@ -30,42 +30,42 @@ function lastMonths(count: number) {
     const d = new Date();
     d.setDate(1);
     d.setMonth(d.getMonth() - i);
-    keys.push(yearMonth(toIso(d)));
+    keys.push(getYearMonth(toIsoDate(d)));
   }
   return keys;
 }
 
 export function Dashboard() {
   const { data } = useStore();
-  const today = dateOffset(0);
-  const month = yearMonth(today);
+  const today = dateFromToday(0);
+  const month = getYearMonth(today);
 
-  const live = livePayments(data);
+  const live = getActivePayments(data);
   const moneyThisMonth = live
-    .filter((p) => yearMonth(p.date) === month)
+    .filter((p) => getYearMonth(p.date) === month)
     .reduce((a, p) => a + p.amt, 0);
   const moneyAllTime = live.reduce((a, p) => a + p.amt, 0);
   const ordersThisMonth = data.orders.filter(
-    (o) => yearMonth(o.od) === month,
+    (o) => getYearMonth(o.od) === month,
   ).length;
 
   const perPhone: Record<string, number> = {};
   data.orders.forEach((o) => {
-    const k = normalizePhone(o.wa);
+    const k = normalizePhoneNumber(o.wa);
     perPhone[k] = (perPhone[k] || 0) + 1;
   });
   const customers = Object.keys(perPhone).length;
   const repeatCustomers = Object.values(perPhone).filter((n) => n > 1).length;
 
   const reminders = data.orders
-    .filter((o) => deadlineState(o))
+    .filter((o) => getDeadlineState(o))
     .sort((a, b) => (a.dl < b.dl ? -1 : 1));
   const awaiting = data.orders.filter(isAwaitingRevision);
 
-  const revenue = monthlyRevenue(data);
-  const chartData = lastMonths(6).map((k) => ({
-    l: monthLabel(k),
-    v: revenue[k] || 0,
+  const revenue = getMonthlyRevenue(data);
+  const chartData = lastMonths(6).map((yearMonth) => ({
+    label: formatMonthLabel(yearMonth),
+    value: revenue[yearMonth] || 0,
   }));
 
   return (
@@ -86,8 +86,8 @@ export function Dashboard() {
       <div className="grid g3">
         <KpiCard
           label="Money In"
-          value={rupiah(moneyThisMonth)}
-          hint={`this month · all time: ${rupiah(moneyAllTime)}`}
+          value={formatRupiah(moneyThisMonth)}
+          hint={`this month · all time: ${formatRupiah(moneyAllTime)}`}
         />
         <KpiCard
           label="Total Orders"
@@ -136,7 +136,7 @@ export function Dashboard() {
                 order={o}
                 extra={
                   <Chip tone={o.dl < today ? "bad" : "warn"}>
-                    {deadlineState(o)}
+                    {getDeadlineState(o)}
                   </Chip>
                 }
               />

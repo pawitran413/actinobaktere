@@ -1,7 +1,7 @@
 import { useStore } from "../../context/storeContext";
 import { useUI } from "../../context/uiContext";
 import { downloadCsv } from "../../lib/download";
-import { allOrdersCsvRows } from "../../lib/reports";
+import { buildAllOrdersCsvRows } from "../../lib/reports";
 
 export function ExportCard() {
   const { data } = useStore();
@@ -19,7 +19,7 @@ export function ExportCard() {
         onClick={() =>
           toast(
             "File downloaded: " +
-              downloadCsv(allOrdersCsvRows(data), "all-orders"),
+              downloadCsv(buildAllOrdersCsvRows(data), "all-orders"),
           )
         }
       >

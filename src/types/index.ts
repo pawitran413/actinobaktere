@@ -60,23 +60,29 @@ export interface AppData {
   pid: number;
 }
 
+export type OrderSortKey = "od" | "dl" | "price" | "name";
+
 export interface OrderFilters {
-  q: string;
-  from: string;
-  to: string;
-  pay: "" | PayStatus;
-  ws: "" | WorkStatus;
-  ct: "" | CustomerType;
-  sort: "od" | "dl" | "price" | "name";
-  dir: 1 | -1;
+  searchQuery: string;
+  dateFrom: string;
+  dateTo: string;
+  paymentStatus: "" | PayStatus;
+  workStatus: "" | WorkStatus;
+  customerType: "" | CustomerType;
+  sortBy: OrderSortKey;
+  sortDirection: 1 | -1;
 }
 
 export type ReportMode = "month" | "year" | "range";
 
 export interface ReportPeriod {
   mode: ReportMode;
-  m: string;
-  y: number;
-  a: string;
-  b: string;
+  /** Selected month (YYYY-MM), used when mode is 'month'. */
+  month: string;
+  /** Selected year, used when mode is 'year'. */
+  year: number;
+  /** Range start (YYYY-MM-DD), used when mode is 'range'. */
+  from: string;
+  /** Range end (YYYY-MM-DD), used when mode is 'range'. */
+  to: string;
 }

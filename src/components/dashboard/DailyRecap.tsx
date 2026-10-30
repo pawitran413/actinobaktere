@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useStore } from "../../context/storeContext";
-import { dateOffset, formatDate } from "../../lib/format";
+import { dateFromToday, formatDate } from "../../lib/format";
 import { OrderListItem } from "./OrderListItem";
 import { EmptyState } from "../ui/EmptyState";
 
@@ -9,13 +9,13 @@ type Mode = "today" | "yday" | "pick";
 export function DailyRecap() {
   const { data } = useStore();
   const [mode, setMode] = useState<Mode>("today");
-  const [picked, setPicked] = useState(dateOffset(0));
+  const [picked, setPicked] = useState(dateFromToday(0));
 
   const date =
     mode === "today"
-      ? dateOffset(0)
+      ? dateFromToday(0)
       : mode === "yday"
-        ? dateOffset(-1)
+        ? dateFromToday(-1)
         : picked;
   const list = data.orders.filter((o) => o.od === date);
   const tab = (m: Mode, label: string) => (

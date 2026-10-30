@@ -1,6 +1,6 @@
 import type { Order, PayStatus, WorkStatus } from "../types";
 import { completionBlockers } from "./business";
-import { normalizePhone } from "./format";
+import { normalizePhoneNumber } from "./format";
 
 /** Raw form state: price is kept as a string while typing. */
 export interface OrderFormState {
@@ -23,7 +23,7 @@ export type OrderFormErrors = Partial<
 export function validateOrder(v: OrderFormState, old?: Order): OrderFormErrors {
   const E: OrderFormErrors = {};
   const price = Number(v.price);
-  const phoneLen = normalizePhone(v.wa).length;
+  const phoneLen = normalizePhoneNumber(v.wa).length;
 
   if (!v.name.trim()) E.name = "Customer name is required.";
   if (phoneLen < 10 || phoneLen > 15)

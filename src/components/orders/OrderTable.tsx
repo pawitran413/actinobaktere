@@ -2,11 +2,11 @@ import type { Order } from "../../types";
 import { useStore } from "../../context/storeContext";
 import { useUI } from "../../context/uiContext";
 import {
-  customerType,
-  deadlineState,
+  getCustomerType,
+  getDeadlineState,
   hasNameMismatch,
 } from "../../lib/business";
-import { dateOffset, formatDate, rupiah } from "../../lib/format";
+import { dateFromToday, formatDate, formatRupiah } from "../../lib/format";
 import { Chip, PayChip, WorkChip } from "../ui/Chip";
 import { EmptyState } from "../ui/EmptyState";
 
@@ -31,7 +31,7 @@ export function OrderTable({
 }) {
   const { data } = useStore();
   const { openDetail, openForm } = useUI();
-  const today = dateOffset(0);
+  const today = dateFromToday(0);
 
   return (
     <div className="card">
@@ -47,8 +47,8 @@ export function OrderTable({
           <tbody>
             {orders.length ? (
               orders.map((o) => {
-                const dl = deadlineState(o);
-                const ct = customerType(data, o);
+                const dl = getDeadlineState(o);
+                const ct = getCustomerType(data, o);
                 return (
                   <tr key={o.id}>
                     <td>{formatDate(o.od)}</td>
@@ -64,7 +64,7 @@ export function OrderTable({
                       )}
                     </td>
                     <td>{o.svc.join(", ")}</td>
-                    <td>{rupiah(o.price)}</td>
+                    <td>{formatRupiah(o.price)}</td>
                     <td>
                       {formatDate(o.dl)}
                       {dl && (

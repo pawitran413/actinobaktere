@@ -2,9 +2,7 @@ import type { OrderFilters as Filters } from "../../types";
 import { WORK_STATUSES } from "../../lib/constants";
 import { DEFAULT_FILTERS } from "./constant";
 
-
-
-const SORT_OPTIONS: [Filters["sort"], string][] = [
+const SORT_OPTIONS: [Filters["sortBy"], string][] = [
   ["od", "Order date"],
   ["dl", "Deadline"],
   ["price", "Price"],
@@ -13,12 +11,12 @@ const SORT_OPTIONS: [Filters["sort"], string][] = [
 
 interface OrderFiltersProps {
   filters: Filters;
-  onChange: (f: Filters) => void;
+  onChange: (filters: Filters) => void;
 }
 
-export function OrderFilters({ filters: f, onChange }: OrderFiltersProps) {
-  const set = <K extends keyof Filters>(key: K, value: Filters[K]) =>
-    onChange({ ...f, [key]: value });
+export function OrderFilters({ filters, onChange }: OrderFiltersProps) {
+  const updateFilter = <K extends keyof Filters>(key: K, value: Filters[K]) =>
+    onChange({ ...filters, [key]: value });
 
   return (
     <div className="card" style={{ marginBottom: 14 }}>
@@ -26,23 +24,23 @@ export function OrderFilters({ filters: f, onChange }: OrderFiltersProps) {
         <input
           type="search"
           placeholder="Search name / WhatsApp"
-          value={f.q}
-          onChange={(e) => set("q", e.target.value)}
+          value={filters.searchQuery}
+          onChange={(event) => updateFilter("searchQuery", event.target.value)}
         />
         <label className="row" style={{ margin: 0 }}>
           From{" "}
           <input
             type="date"
-            value={f.from}
-            onChange={(e) => set("from", e.target.value)}
+            value={filters.dateFrom}
+            onChange={(event) => updateFilter("dateFrom", event.target.value)}
           />
         </label>
         <label className="row" style={{ margin: 0 }}>
           To{" "}
           <input
             type="date"
-            value={f.to}
-            onChange={(e) => set("to", e.target.value)}
+            value={filters.dateTo}
+            onChange={(event) => updateFilter("dateTo", event.target.value)}
           />
         </label>
       </div>
@@ -50,8 +48,13 @@ export function OrderFilters({ filters: f, onChange }: OrderFiltersProps) {
       <div className="row" style={{ marginTop: 8 }}>
         <select
           aria-label="Payment Status"
-          value={f.pay}
-          onChange={(e) => set("pay", e.target.value as Filters["pay"])}
+          value={filters.paymentStatus}
+          onChange={(event) =>
+            updateFilter(
+              "paymentStatus",
+              event.target.value as Filters["paymentStatus"],
+            )
+          }
         >
           <option value="">Payment Status</option>
           <option>Paid</option>
@@ -59,18 +62,28 @@ export function OrderFilters({ filters: f, onChange }: OrderFiltersProps) {
         </select>
         <select
           aria-label="Work Status"
-          value={f.ws}
-          onChange={(e) => set("ws", e.target.value as Filters["ws"])}
+          value={filters.workStatus}
+          onChange={(event) =>
+            updateFilter(
+              "workStatus",
+              event.target.value as Filters["workStatus"],
+            )
+          }
         >
           <option value="">Work Status</option>
-          {WORK_STATUSES.map((w) => (
-            <option key={w}>{w}</option>
+          {WORK_STATUSES.map((status) => (
+            <option key={status}>{status}</option>
           ))}
         </select>
         <select
           aria-label="Customer Type"
-          value={f.ct}
-          onChange={(e) => set("ct", e.target.value as Filters["ct"])}
+          value={filters.customerType}
+          onChange={(event) =>
+            updateFilter(
+              "customerType",
+              event.target.value as Filters["customerType"],
+            )
+          }
         >
           <option value="">Customer Type</option>
           <option>New</option>
@@ -78,20 +91,24 @@ export function OrderFilters({ filters: f, onChange }: OrderFiltersProps) {
         </select>
         <select
           aria-label="Sort by"
-          value={f.sort}
-          onChange={(e) => set("sort", e.target.value as Filters["sort"])}
+          value={filters.sortBy}
+          onChange={(event) =>
+            updateFilter("sortBy", event.target.value as Filters["sortBy"])
+          }
         >
-          {SORT_OPTIONS.map(([v, l]) => (
-            <option key={v} value={v}>
-              Sort: {l}
+          {SORT_OPTIONS.map(([sortKey, label]) => (
+            <option key={sortKey} value={sortKey}>
+              Sort: {label}
             </option>
           ))}
         </select>
         <button
           className="btn s sm"
-          onClick={() => set("dir", f.dir === 1 ? -1 : 1)}
+          onClick={() =>
+            updateFilter("sortDirection", filters.sortDirection === 1 ? -1 : 1)
+          }
         >
-          {f.dir > 0 ? "↑ Asc" : "↓ Desc"}
+          {filters.sortDirection > 0 ? "↑ Asc" : "↓ Desc"}
         </button>
         <button className="btn s sm" onClick={() => onChange(DEFAULT_FILTERS)}>
           Clear Filters

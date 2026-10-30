@@ -2,9 +2,9 @@ import { useState } from "react";
 import type { Order, OrderInput, PayStatus, WorkStatus } from "../../types";
 import { useStore } from "../../context/storeContext";
 import { useUI } from "../../context/uiContext";
-import { paymentOf } from "../../lib/business";
+import { findActivePayment } from "../../lib/business";
 import { WORK_STATUSES } from "../../lib/constants";
-import { dateOffset, rupiah } from "../../lib/format";
+import { dateFromToday, formatRupiah } from "../../lib/format";
 import {
   validateOrder,
   type OrderFormErrors,
@@ -17,7 +17,7 @@ const blankForm = (): OrderFormState => ({
   wa: "",
   svc: [],
   price: "",
-  od: dateOffset(0),
+  od: dateFromToday(0),
   dl: "",
   pay: "Unpaid",
   pd: "",
@@ -69,12 +69,12 @@ export function OrderFormModal({ id }: { id?: number }) {
     if (Object.keys(E).length)
       return toast("Please check the fields marked in red", false);
 
-    const was = old ? paymentOf(data, old) : undefined;
+    const was = old ? findActivePayment(data, old) : undefined;
     if (
       v.pay === "Unpaid" &&
       was &&
       !confirm(
-        `This order has a payment record of ${rupiah(was.amt)}. Changing to Unpaid will mark that record as voided (kept as history, not counted as revenue). Continue?`,
+        `This order has a payment record of ${formatRupiah(was.amt)}. Changing to Unpaid will mark that record as voided (kept as history, not counted as revenue). Continue?`,
       )
     )
       return;

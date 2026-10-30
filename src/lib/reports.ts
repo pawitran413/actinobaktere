@@ -1,97 +1,120 @@
 import type { AppData, Order, Payment, ReportPeriod } from "../types";
-import { livePayments, paymentOf } from "./business";
+import { findActivePayment, getActivePayments } from "./business";
+
+export const REPORT_COLUMN_HEADERS = [
+  "Order Date",
+  "Customer Name",
+  "Services",
+  "Total Price",
+  "Payment Status",
+  "Payment Date",
+  "Amount Received",
+  "Work Status",
+];
+
+const ALL_ORDERS_COLUMN_HEADERS = [
+  "Order Date",
+  "Name",
+  "WhatsApp",
+  "Services",
+  "Total Price",
+  "Deadline",
+  "Payment",
+  "Payment Date",
+  "Work Status",
+  "Approval",
+];
 
 export interface ReportData {
-  a: string;
-  b: string;
-  rows: Order[];
-  pay: Payment[];
-  ords: Order[];
-  total: number;
+  /** First day of the period (YYYY-MM-DD). */
+  from: string;
+  /** Last day of the period (YYYY-MM-DD). */
+  to: string;
+  /** Orders whose order date OR payment date falls in the period. */
+  transactionOrders: Order[];
+  /** Active payments received in the period. */
+  payments: Payment[];
+  /** Orders created in the period (by order date). */
+  ordersInPeriod: Order[];
+  /** Total money received in the period. */
+  totalReceived: number;
 }
 
-export function periodRange(R: ReportPeriod): [string, string] {
-  if (R.mode === "month") return [R.m + "-01", R.m + "-31"];
-  if (R.mode === "year") return [R.y + "-01-01", R.y + "-12-31"];
-  return [R.a || "0000-01-01", R.b || "9999-12-31"];
+export function getPeriodDateRange(period: ReportPeriod): [string, string] {
+  if (period.mode === "month")
+    return [period.month + "-01", period.month + "-31"];
+  if (period.mode === "year")
+    return [period.year + "-01-01", period.year + "-12-31"];
+  return [period.from || "0000-01-01", period.to || "9999-12-31"];
 }
 
-export function buildReport(d: AppData, R: ReportPeriod): ReportData {
-  const [a, b] = periodRange(R);
-  const inRange = (x?: string) => !!x && x >= a && x <= b;
-  const rows = d.orders.filter(
-    (o) => inRange(o.od) || inRange(paymentOf(d, o)?.date),
+export function buildReport(data: AppData, period: ReportPeriod): ReportData {
+  const [from, to] = getPeriodDateRange(period);
+  const isInPeriod = (date?: string) => !!date && date >= from && date <= to;
+
+  const payments = getActivePayments(data).filter((payment) =>
+    isInPeriod(payment.date),
   );
-  const pay = livePayments(d).filter((p) => inRange(p.date));
+
   return {
-    a,
-    b,
-    rows,
-    pay,
-    ords: d.orders.filter((o) => inRange(o.od)),
-    total: pay.reduce((s, p) => s + p.amt, 0),
+    from,
+    to,
+    transactionOrders: data.orders.filter(
+      (order) =>
+        isInPeriod(order.od) ||
+        isInPeriod(findActivePayment(data, order)?.date),
+    ),
+    payments,
+    ordersInPeriod: data.orders.filter((order) => isInPeriod(order.od)),
+    totalReceived: payments.reduce((sum, payment) => sum + payment.amt, 0),
   };
 }
 
 /** Amount received within the report period for one order. */
-export function amountInPeriod(d: AppData, o: Order, r: ReportData) {
-  const p = paymentOf(d, o);
-  return p && p.date >= r.a && p.date <= r.b ? p.amt : 0;
+export function getAmountReceivedInPeriod(
+  data: AppData,
+  order: Order,
+  report: ReportData,
+) {
+  const payment = findActivePayment(data, order);
+  const isReceivedInPeriod =
+    payment && payment.date >= report.from && payment.date <= report.to;
+  return isReceivedInPeriod ? payment.amt : 0;
 }
 
-export function reportCsvRows(
-  d: AppData,
-  r: ReportData,
+export function buildReportCsvRows(
+  data: AppData,
+  report: ReportData,
 ): (string | number)[][] {
   return [
-    [
-      "Order Date",
-      "Customer Name",
-      "Services",
-      "Total Price",
-      "Payment Status",
-      "Payment Date",
-      "Amount Received",
-      "Work Status",
-    ],
-    ...r.rows.map((o) => [
-      o.od,
-      o.name,
-      o.svc.join("; "),
-      o.price,
-      o.pay,
-      paymentOf(d, o)?.date ?? "",
-      amountInPeriod(d, o, r),
-      o.ws,
+    REPORT_COLUMN_HEADERS,
+    ...report.transactionOrders.map((order) => [
+      order.od,
+      order.name,
+      order.svc.join("; "),
+      order.price,
+      order.pay,
+      findActivePayment(data, order)?.date ?? "",
+      getAmountReceivedInPeriod(data, order, report),
+      order.ws,
     ]),
   ];
 }
 
-export function allOrdersCsvRows(d: AppData): (string | number)[][] {
+export function buildAllOrdersCsvRows(data: AppData): (string | number)[][] {
   return [
-    [
-      "Order Date",
-      "Name",
-      "WhatsApp",
-      "Services",
-      "Total Price",
-      "Deadline",
-      "Payment",
-      "Payment Date",
-      "Work Status",
-      "Approval",
-    ],
-    ...d.orders.map((o) => [
-      o.od,
-      o.name,
-      o.wa,
-      o.svc.join("; "),
-      o.price,
-      o.dl,
-      o.pay,
-      o.pd,
-      o.ws,
-      o.appr ? "Yes" : "No",
+    ALL_ORDERS_COLUMN_HEADERS,
+    ...data.orders.map((order) => [
+      order.od,
+      order.name,
+      order.wa,
+      order.svc.join("; "),
+      order.price,
+      order.dl,
+      order.pay,
+      order.pd,
+      order.ws,
+      order.appr ? "Yes" : "No",
     ]),
   ];
 }
