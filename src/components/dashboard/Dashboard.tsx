@@ -44,7 +44,9 @@ export function Dashboard() {
   const moneyThisMonth = live
     .filter((p) => getYearMonth(p.date) === month)
     .reduce((a, p) => a + p.amt, 0);
-  const moneyAllTime = live.reduce((a, p) => a + p.amt, 0);
+  const moneyToday = live
+    .filter((p) => p.date === today)
+    .reduce((a, p) => a + p.amt, 0);
   const ordersThisMonth = data.orders.filter(
     (o) => getYearMonth(o.od) === month,
   ).length;
@@ -86,8 +88,8 @@ export function Dashboard() {
       <div className="grid g3">
         <KpiCard
           label="Money In"
-          value={formatRupiah(moneyThisMonth)}
-          hint={`this month · all time: ${formatRupiah(moneyAllTime)}`}
+          value={formatRupiah(moneyToday)}
+          hint={`today · this month: ${formatRupiah(moneyThisMonth)}`}
         />
         <KpiCard
           label="Total Orders"

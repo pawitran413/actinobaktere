@@ -72,7 +72,7 @@ export interface OrderFilters {
   sortDirection: 1 | -1;
 }
 
-export type ReportMode = "month" | "year" | "range";
+export type ReportMode = "month" | "year" | "range" | "all";
 
 export interface ReportPeriod {
   mode: ReportMode;

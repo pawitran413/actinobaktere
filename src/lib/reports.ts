@@ -45,6 +45,7 @@ export function getPeriodDateRange(period: ReportPeriod): [string, string] {
     return [period.month + "-01", period.month + "-31"];
   if (period.mode === "year")
     return [period.year + "-01-01", period.year + "-12-31"];
+  if (period.mode === "all") return ["0000-01-01", "9999-12-31"];
   return [period.from || "0000-01-01", period.to || "9999-12-31"];
 }
 

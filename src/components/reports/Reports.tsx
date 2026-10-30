@@ -92,6 +92,7 @@ export function Reports() {
           <option value="month">By Month</option>
           <option value="year">By Year</option>
           <option value="range">Date Range</option>
+          <option value="all">All Time</option>
         </select>
         {period.mode === "month" && (
           <input
