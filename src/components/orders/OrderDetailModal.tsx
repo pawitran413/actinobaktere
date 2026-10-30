@@ -30,7 +30,7 @@ export function OrderDetailModal({ id }: { id: number }) {
   const history = getCustomerOrders(data, order);
   const ct = getCustomerType(data, order);
 
-  const changeStatus = (ws: WorkStatus) => {
+  const changeStatus = async (ws: WorkStatus) => {
     if (ws === "Completed") {
       const blockers = completionBlockers(order);
       if (isAwaitingRevision(order))
@@ -44,18 +44,18 @@ export function OrderDetailModal({ id }: { id: number }) {
         return;
       }
     }
-    if (setWorkStatus(id, ws)) toast("Work status updated");
+    if (await setWorkStatus(id, ws)) toast("Work status updated");
     else toast("Could not save. Please try again.", false);
   };
 
-  const remove = () => {
+  const remove = async () => {
     if (
       !confirm(
         "Delete this order and its payment history? This cannot be undone.",
       )
     )
       return;
-    if (deleteOrder(id)) {
+    if (await deleteOrder(id)) {
       closeModal();
       toast("Order deleted");
     } else toast("Could not save. Please try again.", false);

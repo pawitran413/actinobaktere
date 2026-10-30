@@ -15,7 +15,7 @@ export function RevisionFormModal({ id }: { id: number }) {
 
   if (!order) return null;
 
-  const submit = () => {
+  const submit = async () => {
     const e = {
       date: date ? "" : "Revision date is required.",
       dl: newDl ? "" : "New deadline is required.",
@@ -31,7 +31,7 @@ export function RevisionFormModal({ id }: { id: number }) {
         `A revision usually means the status goes back to "Awaiting Revision". Change the status now?\n(Cancel = status stays ${order.ws})`,
       );
 
-    if (addRevision(id, date, newDl, reset)) {
+    if (await addRevision(id, date, newDl, reset)) {
       toast("Revision saved");
       openDetail(id);
     } else toast("Could not save. Please try again.", false);

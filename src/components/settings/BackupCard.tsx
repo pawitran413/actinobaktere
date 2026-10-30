@@ -1,11 +1,9 @@
-import type { AppData } from "../../types";
 import { useStore } from "../../context/storeContext";
 import { useUI } from "../../context/uiContext";
 import { downloadFile } from "../../lib/download";
-import { migrateData } from "../../lib/storage";
 
 export function BackupCard() {
-  const { data, mergeBackup, resetAll } = useStore();
+  const { data, resetAll } = useStore();
   const { toast } = useUI();
 
   const backup = () => {
@@ -14,38 +12,14 @@ export function BackupCard() {
     toast("File downloaded: " + name);
   };
 
-  const restore = async (file?: File) => {
-    if (!file) return;
-    try {
-      const parsed = migrateData(JSON.parse(await file.text()) as AppData);
-      if (!Array.isArray(parsed.orders)) throw new Error("invalid");
-
-      const orderIds = new Set(data.orders.map((o) => o.id));
-      const paymentIds = new Set(data.payments.map((p) => p.id));
-      const newOrders = parsed.orders.filter((o) => !orderIds.has(o.id));
-      const newPayments = parsed.payments.filter((p) => !paymentIds.has(p.id));
-
-      if (
-        !confirm(
-          `Add ${newOrders.length} missing orders and ${newPayments.length} missing payments? Your current data will not be overwritten.`,
-        )
-      )
-        return;
-      mergeBackup(newOrders, newPayments, parsed.services);
-      toast("Restore complete");
-    } catch {
-      toast("Invalid backup file", false);
-    }
-  };
-
-  const deleteAll = () => {
+  const deleteAll = async () => {
     if (
       confirm(
         "Delete ALL data (orders, payments, revisions)? This cannot be undone. Download a backup first if you need one.",
       )
     ) {
-      resetAll();
-      toast("All data deleted");
+      if (await resetAll()) toast("All data deleted");
+      else toast("Could not delete. Please try again.", false);
     }
   };
 
@@ -68,7 +42,8 @@ export function BackupCard() {
             accept=".json"
             hidden
             onChange={(e) => {
-              void restore(e.target.files?.[0]);
+              // TODO: one-time import of old localStorage backups (not wired yet)
+              toast("Restore is not available yet", false);
               e.target.value = "";
             }}
           />
@@ -79,7 +54,7 @@ export function BackupCard() {
         current data.
       </small>
       <div style={{ marginTop: 10 }}>
-        <button className="btn r sm" onClick={deleteAll}>
+        <button className="btn r sm" onClick={() => void deleteAll()}>
           Delete All Data
         </button>
       </div>

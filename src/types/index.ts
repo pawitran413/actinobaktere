@@ -48,6 +48,7 @@ export interface Payment {
 }
 
 export interface Service {
+  id: number;
   n: string;
   active: boolean;
 }
@@ -56,8 +57,6 @@ export interface AppData {
   orders: Order[];
   payments: Payment[];
   services: Service[];
-  nid: number;
-  pid: number;
 }
 
 export type OrderSortKey = "od" | "dl" | "price" | "name";

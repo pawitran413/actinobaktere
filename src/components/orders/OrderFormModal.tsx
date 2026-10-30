@@ -63,7 +63,7 @@ export function OrderFormModal({ id }: { id?: number }) {
 
   const cancel = () => (old ? openDetail(old.id) : closeModal());
 
-  const submit = () => {
+  const submit = async () => {
     const E = validateOrder(v, old);
     setErrors(E);
     if (Object.keys(E).length)
@@ -92,7 +92,7 @@ export function OrderFormModal({ id }: { id?: number }) {
       ws: v.ws,
       appr: v.appr,
     };
-    if (!saveOrder(old ? old.id : null, input)) {
+    if (!(await saveOrder(old ? old.id : null, input))) {
       setSaving(false);
       return toast(
         "Could not save. Your input is still here, please try again.",

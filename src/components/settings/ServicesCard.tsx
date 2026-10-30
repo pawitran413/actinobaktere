@@ -8,12 +8,18 @@ export function ServicesCard() {
   const { toast } = useUI();
   const [name, setName] = useState("");
 
-  const add = () => {
+  const add = async () => {
     const n = name.trim();
     if (!n) return toast("Service name is required", false);
     if (data.services.some((s) => s.n.toLowerCase() === n.toLowerCase()))
       return toast("Service already exists", false);
-    if (addService(n)) setName("");
+    if (await addService(n)) setName("");
+    else toast("Could not save. Please try again.", false);
+  };
+
+  const toggle = async (i: number) => {
+    if (!(await toggleService(i)))
+      toast("Could not save. Please try again.", false);
   };
 
   return (
@@ -24,7 +30,7 @@ export function ServicesCard() {
           <span>
             {s.n} {!s.active && <Chip tone="mut">Inactive</Chip>}
           </span>
-          <button className="btn sm s" onClick={() => toggleService(i)}>
+          <button className="btn sm s" onClick={() => void toggle(i)}>
             {s.active ? "Deactivate" : "Activate"}
           </button>
         </div>

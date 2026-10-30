@@ -1,33 +1,21 @@
 import { createContext, useContext } from "react";
-import type {
-  AppData,
-  Order,
-  OrderInput,
-  Payment,
-  Service,
-  WorkStatus,
-} from "../types";
+import type { AppData, OrderInput, WorkStatus } from "../types";
 
 export interface Store {
   data: AppData;
-  /** Create (id = null) or update an order. Returns false if it could not be persisted. */
-  saveOrder: (id: number | null, v: OrderInput) => boolean;
-  deleteOrder: (id: number) => boolean;
-  setWorkStatus: (id: number, ws: WorkStatus) => boolean;
+  /** Create (id = null) or update an order. Resolves to false if it could not be saved. */
+  saveOrder: (id: number | null, v: OrderInput) => Promise<boolean>;
+  deleteOrder: (id: number) => Promise<boolean>;
+  setWorkStatus: (id: number, ws: WorkStatus) => Promise<boolean>;
   addRevision: (
     id: number,
     date: string,
     newDeadline: string,
     resetStatus: boolean,
-  ) => boolean;
-  toggleService: (index: number) => void;
-  addService: (name: string) => boolean;
-  mergeBackup: (
-    orders: Order[],
-    payments: Payment[],
-    services: Service[],
-  ) => void;
-  resetAll: () => void;
+  ) => Promise<boolean>;
+  toggleService: (index: number) => Promise<boolean>;
+  addService: (name: string) => Promise<boolean>;
+  resetAll: () => Promise<boolean>;
 }
 
 export const StoreContext = createContext<Store | null>(null);

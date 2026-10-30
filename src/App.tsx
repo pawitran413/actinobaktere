@@ -6,8 +6,10 @@ import { OrderTracker } from "./components/orders/OrderTracker";
 import { ModalHost } from "./components/orders/ModalHost";
 import { Reports } from "./components/reports/Reports";
 import { Settings } from "./components/settings/Settings";
+import { AuthGate } from "./components/auth/AuthGate";
 import { DecoRow, FloatingDeco } from "./components/ui/Decorations";
 import { Toast } from "./components/ui/Toast";
+import { AuthProvider } from "./context/AuthProvider";
 import { StoreProvider } from "./context/StoreProvider";
 import { UIProvider } from "./context/UIProvider";
 
@@ -18,7 +20,8 @@ const PAGES: Record<Page, () => ReactNode> = {
   set: () => <Settings />,
 };
 
-export default function App() {
+/** The app itself. Only rendered after login, so data is loaded per session. */
+function Shell() {
   const [page, setPage] = useState<Page>("dash");
 
   const navigate = (p: Page) => {
@@ -39,5 +42,15 @@ export default function App() {
         <Toast />
       </UIProvider>
     </StoreProvider>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AuthGate>
+        <Shell />
+      </AuthGate>
+    </AuthProvider>
   );
 }

@@ -1,127 +1,86 @@
-import { useState, type ReactNode } from "react";
-import { findActivePayment } from "../lib/business";
-import { dateFromToday } from "../lib/format";
-import { emptyData, loadData, saveData } from "../lib/storage";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import * as api from "../lib/api";
 import { StoreContext, type Store } from "./storeContext";
-import type { AppData, Order } from "../types";
+import type { AppData } from "../types";
+
+function StatusScreen({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry?: () => void;
+}) {
+  return (
+    <div className="card" style={{ maxWidth: 380, margin: "12vh auto 0" }}>
+      <p>{message}</p>
+      {onRetry && (
+        <button className="btn" onClick={onRetry}>
+          Try again
+        </button>
+      )}
+    </div>
+  );
+}
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [data, setData] = useState<AppData>(loadData);
+  const [data, setData] = useState<AppData | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  /** Persist first; only update state when storage succeeded. */
-  const commit = (next: AppData) => {
-    if (!saveData(next)) return false;
-    setData(next);
+  const reload = useCallback(async () => {
+    try {
+      setData(await api.fetchAppData());
+      setLoadError(null);
+    } catch (e) {
+      console.error(e);
+      setLoadError(e instanceof Error ? e.message : "Unknown error");
+    }
+  }, []);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  /** Run a write; on success re-read everything so the UI always shows what the database holds. */
+  const run = async (op: () => Promise<void>): Promise<boolean> => {
+    try {
+      await op();
+    } catch (e) {
+      console.error(e);
+      return false;
+    }
+    await reload();
     return true;
   };
 
-  const saveOrder: Store["saveOrder"] = (id, v) => {
-    let { nid, pid } = data;
-    const old = id ? data.orders.find((o) => o.id === id) : undefined;
-    const order: Order = old ? { ...old, ...v } : { ...v, id: nid++, revs: [] };
-    const orders = old
-      ? data.orders.map((o) => (o.id === order.id ? order : o))
-      : [...data.orders, order];
-
-    const payments = data.payments.map((p) => ({ ...p }));
-    const was = findActivePayment({ ...data, payments }, order);
-    if (v.pay === "Unpaid" && was) {
-      was.void = true;
-      was.voidAt = dateFromToday(0);
-    }
-    if (v.pay === "Paid") {
-      if (!was)
-        payments.push({
-          id: pid++,
-          oid: order.id,
-          amt: v.price,
-          date: v.pd,
-          void: false,
-        });
-      else was.date = v.pd;
-    }
-    return commit({ ...data, orders, payments, nid, pid });
-  };
-
-  const deleteOrder: Store["deleteOrder"] = (id) =>
-    commit({
-      ...data,
-      orders: data.orders.filter((o) => o.id !== id),
-      payments: data.payments.filter((p) => p.oid !== id),
-    });
-
-  const setWorkStatus: Store["setWorkStatus"] = (id, ws) =>
-    commit({
-      ...data,
-      orders: data.orders.map((o) => (o.id === id ? { ...o, ws } : o)),
-    });
-
-  const addRevision: Store["addRevision"] = (
-    id,
-    date,
-    newDeadline,
-    resetStatus,
-  ) =>
-    commit({
-      ...data,
-      orders: data.orders.map((o) =>
-        o.id !== id
-          ? o
-          : {
-              ...o,
-              revs: [
-                ...o.revs,
-                { id: o.revs.length + 1, date, dl: newDeadline, prevDl: o.dl },
-              ],
-              dl: newDeadline,
-              ws: resetStatus ? "Awaiting Revision" : o.ws,
-            },
-      ),
-    });
-
-  const toggleService: Store["toggleService"] = (index) =>
-    commit({
-      ...data,
-      services: data.services.map((s, i) =>
-        i === index ? { ...s, active: !s.active } : s,
-      ),
-    });
-
-  const addService: Store["addService"] = (name) =>
-    commit({
-      ...data,
-      services: [...data.services, { n: name, active: true }],
-    });
-
-  const mergeBackup: Store["mergeBackup"] = (orders, payments, services) => {
-    const extra = services.filter(
-      (s) => !data.services.some((x) => x.n === s.n),
+  if (!data) {
+    return loadError ? (
+      <StatusScreen
+        message={`Could not load data: ${loadError}`}
+        onRetry={() => void reload()}
+      />
+    ) : (
+      <StatusScreen message="Loading…" />
     );
-    commit({
-      ...data,
-      orders: [...data.orders, ...orders],
-      payments: [...data.payments, ...payments],
-      services: [...data.services, ...extra],
-    });
-  };
+  }
 
-  const resetAll = () => commit(emptyData());
+  const store: Store = {
+    data,
+    saveOrder: (id, v) => run(() => api.saveOrder(id, v)),
+    deleteOrder: (id) => run(() => api.deleteOrder(id)),
+    setWorkStatus: (id, ws) => run(() => api.setWorkStatus(id, ws)),
+    addRevision: (id, date, newDeadline, resetStatus) =>
+      run(() => api.addRevision(id, date, newDeadline, resetStatus)),
+    toggleService: (index) => {
+      const s = data.services[index];
+      return s
+        ? run(() => api.setServiceActive(s.id, !s.active))
+        : Promise.resolve(false);
+    },
+    addService: (name) => run(() => api.addService(name)),
+    resetAll: () => run(() => api.deleteAllOrders()),
+  };
 
   return (
-    <StoreContext.Provider
-      value={{
-        data,
-        saveOrder,
-        deleteOrder,
-        setWorkStatus,
-        addRevision,
-        toggleService,
-        addService,
-        mergeBackup,
-        resetAll,
-      }}
-    >
-      {children}
-    </StoreContext.Provider>
+    <StoreContext.Provider value={store}>{children}</StoreContext.Provider>
   );
 }
